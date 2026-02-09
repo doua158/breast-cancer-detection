@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🧠 Prédiction Cancer du Sein - MLP</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+
+<body>
+  <div class="app-container">
+    <header>
+      <h1>🧬 Modèle MLP - Détection du Cancer du Sein</h1>
+      <p>Entrez les valeurs pour les 30 caractéristiques ci-dessous</p>
+    </header>
+
+    <form id="predictionForm">
+      <div class="grid-container">
+        <!-- SECTION 1 - Mean features -->
+        <div class="section">
+          <h3>Valeurs Moyennes</h3>
+          <label>Mean Radius <input type="number" step="any" name="mean radius" required></label>
+          <label>Mean Texture <input type="number" step="any" name="mean texture" required></label>
+          <label>Mean Perimeter <input type="number" step="any" name="mean perimeter" required></label>
+          <label>Mean Area <input type="number" step="any" name="mean area" required></label>
+          <label>Mean Smoothness <input type="number" step="any" name="mean smoothness" required></label>
+          <label>Mean Compactness <input type="number" step="any" name="mean compactness" required></label>
+          <label>Mean Concavity <input type="number" step="any" name="mean concavity" required></label>
+          <label>Mean Concave Points <input type="number" step="any" name="mean concave points" required></label>
+          <label>Mean Symmetry <input type="number" step="any" name="mean symmetry" required></label>
+          <label>Mean Fractal Dimension <input type="number" step="any" name="mean fractal dimension" required></label>
+        </div>
+
+        <!-- SECTION 2 - Error features -->
+        <div class="section">
+          <h3>Erreurs</h3>
+          <label>Radius Error <input type="number" step="any" name="radius error" required></label>
+          <label>Texture Error <input type="number" step="any" name="texture error" required></label>
+          <label>Perimeter Error <input type="number" step="any" name="perimeter error" required></label>
+          <label>Area Error <input type="number" step="any" name="area error" required></label>
+          <label>Smoothness Error <input type="number" step="any" name="smoothness error" required></label>
+          <label>Compactness Error <input type="number" step="any" name="compactness error" required></label>
+          <label>Concavity Error <input type="number" step="any" name="concavity error" required></label>
+          <label>Concave Points Error <input type="number" step="any" name="concave points error" required></label>
+          <label>Symmetry Error <input type="number" step="any" name="symmetry error" required></label>
+          <label>Fractal Dimension Error <input type="number" step="any" name="fractal dimension error" required></label>
+        </div>
+
+        <!-- SECTION 3 - Worst features -->
+        <div class="section">
+          <h3>Valeurs “Worst”</h3>
+          <label>Worst Radius <input type="number" step="any" name="worst radius" required></label>
+          <label>Worst Texture <input type="number" step="any" name="worst texture" required></label>
+          <label>Worst Perimeter <input type="number" step="any" name="worst perimeter" required></label>
+          <label>Worst Area <input type="number" step="any" name="worst area" required></label>
+          <label>Worst Smoothness <input type="number" step="any" name="worst smoothness" required></label>
+          <label>Worst Compactness <input type="number" step="any" name="worst compactness" required></label>
+          <label>Worst Concavity <input type="number" step="any" name="worst concavity" required></label>
+          <label>Worst Concave Points <input type="number" step="any" name="worst concave points" required></label>
+          <label>Worst Symmetry <input type="number" step="any" name="worst symmetry" required></label>
+          <label>Worst Fractal Dimension <input type="number" step="any" name="worst fractal dimension" required></label>
+        </div>
+      </div>
+
+      <div class="buttons">
+        <button type="submit">🔍 Prédire</button>
+        <button type="reset">🧹 Réinitialiser</button>
+        <button type="button" id="loadBenign">🌸 Exemple Bénin</button>
+        <button type="button" id="loadMalignant">🧬 Exemple Malin</button>
+      </div>
+    </form>
+
+    <div id="result"></div>
+    <canvas id="chart" style="max-width:400px;margin:auto;"></canvas>
+
+    <section class="history">
+      <h3>Historique des prédictions</h3>
+      <table id="historyTable">
+        <thead><tr><th>Résultat</th><th>Score</th><th>Date</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </section>
+  </div>
+
+  <script>
+    const form = document.getElementById("predictionForm");
+    const resultDiv = document.getElementById("result");
+    const historyBody = document.querySelector("#historyTable tbody");
+    const loadBenign = document.getElementById("loadBenign");
+    const loadMalignant = document.getElementById("loadMalignant");
+    let chart;
+
+    const benignSample = [12.45,15.70,82.57,477.1,0.1278,0.17,0.1578,0.08089,0.2087,0.07613,0.3345,1.246,2.108,26.65,0.005463,0.01964,0.03388,0.01334,0.02541,0.004312,13.46,23.07,85.74,555.1,0.1459,0.2621,0.264,0.1322,0.347,0.08458];
+    const malignantSample = [17.99,10.38,122.8,1001.0,0.1184,0.2776,0.3001,0.1471,0.2419,0.07871,1.095,0.9053,8.589,153.4,0.006399,0.04904,0.05373,0.01587,0.03003,0.006193,25.38,17.33,184.6,2019.0,0.1622,0.6656,0.7119,0.2654,0.4601,0.1189];
+
+    function fillInputs(values) {
+      const inputs = document.querySelectorAll("input[type='number']");
+      inputs.forEach((input, i) => input.value = values[i]);
+    }
+
+    loadBenign.addEventListener("click", () => fillInputs(benignSample));
+    loadMalignant.addEventListener("click", () => fillInputs(malignantSample));
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const formData = new FormData(form);
+      const features = Array.from(formData.values()).map(Number);
+
+      resultDiv.innerHTML = "⏳ Calcul en cours...";
+
+      const res = await fetch("/predict", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({features})
+      });
+
+      const data = await res.json();
+      if (data.error) {
+        resultDiv.innerHTML = `<p class='error'>Erreur : ${data.error}</p>`;
+      } else {
+        const color = data.prediction.includes("Malin") ? "#d9534f" : "#5cb85c";
+        resultDiv.innerHTML = `<h2 style='color:${color}'>${data.prediction}</h2><p>Score : ${(data.score * 100).toFixed(2)}%</p>`;
+
+        const now = new Date().toLocaleString();
+        historyBody.innerHTML += `<tr><td>${data.prediction}</td><td>${(data.score * 100).toFixed(2)}%</td><td>${now}</td></tr>`;
+
+        if (chart) chart.destroy();
+        const ctx = document.getElementById("chart");
+        chart = new Chart(ctx, {
+          type: "doughnut",
+          data: {
+            labels: ["Probabilité Malin", "Probabilité Bénin"],
+            datasets: [{
+              data: [data.score * 100, 100 - data.score * 100],
+              backgroundColor: ["#d9534f", "#5cb85c"]
+            }]
+          },
+          options: { plugins: { legend: { position: "bottom" } } }
+        });
+      }
+    });
+  </script>
+</body>
+</html>
